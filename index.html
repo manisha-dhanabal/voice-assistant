@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>JARVIS Healthcare AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --cyan: #00f2ff;
+      --red: #ff0055;
+      --yellow: #f2ff00;
+      --green: #00ff88;
+      --bg: #000810;
+      --panel: rgba(0, 242, 255, 0.06);
+      --panel-border: rgba(0, 242, 255, 0.25);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 40%, #001828 0%, #000c18 55%, #000000 100%);
+      font-family: 'Rajdhani', sans-serif;
+      color: var(--cyan);
+      touch-action: manipulation;
+    }
+
+    /* ── Canvas ── */
+    #canvas-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* ── HUD Shell ── */
+    .hud {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 20px 36px;
+      pointer-events: none;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+    }
+
+    .header-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(0, 242, 255, 0.08);
+      border: 1px solid rgba(0, 242, 255, 0.2);
+      border-radius: 40px;
+      padding: 6px 20px;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: 0.3
+      }
+    }
+
+    .header-badge span {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(0.65rem, 2vw, 0.85rem);
+      letter-spacing: 8px;
+      text-shadow: 0 0 14px var(--cyan);
+    }
+
+    .status-offline {
+      color: var(--red);
+      text-shadow: 0 0 8px var(--red);
+    }
+
+    .scanline {
+      width: 120px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      animation: scan 2.4s ease-in-out infinite;
+    }
+
+    @keyframes scan {
+
+      0%,
+      100% {
+        opacity: 0.2
+      }
+
+      50% {
+        opacity: 0.8
+      }
+    }
+
+    /* ── Corner Brackets ── */
+    .corner {
+      position: absolute;
+      width: 36px;
+      height: 36px;
+      opacity: 0.45;
+    }
+
+    .corner-tl {
+      top: 14px;
+      left: 14px;
+      border-top: 2px solid var(--cyan);
+      border-left: 2px solid var(--cyan);
+    }
+
+    .corner-tr {
+      top: 14px;
+      right: 14px;
+      border-top: 2px solid var(--cyan);
+      border-right: 2px solid var(--cyan);
+    }
+
+    .corner-bl {
+      bottom: 14px;
+      left: 14px;
+      border-bottom: 2px solid var(--cyan);
+      border-left: 2px solid var(--cyan);
+    }
+
+    .corner-br {
+      bottom: 14px;
+      right: 14px;
+      border-bottom: 2px solid var(--cyan);
+      border-right: 2px solid var(--cyan);
+    }
+
+    /* ── Side HUD ticks ── */
+    .side-ticks {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      opacity: 0.3;
+    }
+
+    .side-ticks.left {
+      left: 14px;
+      align-items: flex-start;
+    }
+
+    .side-ticks.right {
+      right: 14px;
+      align-items: flex-end;
+    }
+
+    .tick {
+      height: 1px;
+      background: var(--cyan);
+    }
+
+    .tick:nth-child(1) {
+      width: 20px;
+    }
+
+    .tick:nth-child(2) {
+      width: 12px;
+    }
+
+    .tick:nth-child(3) {
+      width: 18px;
+    }
+
+    .tick:nth-child(4) {
+      width: 8px;
+    }
+
+    .tick:nth-child(5) {
+      width: 16px;
+    }
+
+    /* ── Bottom Controls ── */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      pointer-events: auto;
+      width: 100%;
+      max-width: 540px;
+    }
+
+    /* State label */
+    .state-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.6rem;
+      letter-spacing: 5px;
+      opacity: 0.65;
+      transition: color 0.4s, opacity 0.4s;
+    }
+
+    /* Transcript pill */
+    .transcript-box {
+      width: 100%;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      border-radius: 50px;
+      padding: 12px 28px;
+      text-align: center;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.4s;
+    }
+
+    #transcript {
+      font-size: clamp(0.78rem, 2.4vw, 0.95rem);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    /* Response box */
+    .response-box {
+      width: 100%;
+      background: rgba(0, 255, 136, 0.05);
+      border: 1px solid rgba(0, 255, 136, 0.18);
+      border-radius: 16px;
+      padding: 14px 20px;
+      max-height: 140px;
+      overflow-y: auto;
+      text-align: left;
+      display: none;
+      font-size: clamp(0.75rem, 2vw, 0.88rem);
+      line-height: 1.65;
+      color: #a8ffcc;
+      scrollbar-width: thin;
+      scrollbar-color: var(--green) transparent;
+    }
+
+    .response-box.visible {
+      display: block;
+      animation: fadeUp 0.4s ease;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    .response-box::-webkit-scrollbar {
+      width: 3px;
+    }
+
+    .response-box::-webkit-scrollbar-thumb {
+      background: var(--green);
+      border-radius: 2px;
+    }
+
+    /* Input row */
+    .input-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .text-input {
+      flex: 1;
+      background: rgba(0, 242, 255, 0.07);
+      border: 1px solid rgba(0, 242, 255, 0.25);
+      border-radius: 50px;
+      padding: 13px 22px;
+      color: #e0faff;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 0.95rem;
+      letter-spacing: 1px;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .text-input::placeholder {
+      color: rgba(0, 242, 255, 0.35);
+    }
+
+    .text-input:focus {
+      border-color: rgba(0, 242, 255, 0.6);
+      box-shadow: 0 0 12px rgba(0, 242, 255, 0.2);
+    }
+
+    .send-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: rgba(0, 242, 255, 0.1);
+      border: 1.5px solid rgba(0, 242, 255, 0.5);
+      color: var(--cyan);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .send-btn:hover {
+      background: rgba(0, 242, 255, 0.2);
+      box-shadow: 0 0 14px rgba(0, 242, 255, 0.3);
+    }
+
+    .send-btn:active {
+      transform: scale(0.92);
+    }
+
+    .send-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* Arc / Mic button */
+    .arc-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #arc-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(0, 242, 255, 0.1);
+      border: 2.5px solid var(--cyan);
+      cursor: pointer;
+      box-shadow: 0 0 22px var(--cyan), inset 0 0 12px rgba(0, 242, 255, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.35s, box-shadow 0.35s;
+      position: relative;
+      -webkit-tap-highlight-color: transparent;
+      flex-shrink: 0;
+    }
+
+    #arc-btn:active {
+      transform: scale(0.92);
+    }
+
+    .arc-core {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 18px #fff;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    #arc-btn::before {
+      content: '';
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px solid var(--cyan);
+      opacity: 0;
+    }
+
+    #arc-btn.listening::before {
+      animation: pulse 1s ease-out infinite;
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(1);
+        opacity: 0.8
+      }
+
+      100% {
+        transform: scale(1.9);
+        opacity: 0
+      }
+    }
+
+    /* State color classes */
+    #arc-btn.idle {
+      border-color: var(--cyan);
+      box-shadow: 0 0 22px var(--cyan), inset 0 0 12px rgba(0, 242, 255, 0.15);
+    }
+
+    #arc-btn.listening {
+      border-color: var(--red);
+      box-shadow: 0 0 38px var(--red), inset 0 0 14px rgba(255, 0, 85, 0.18);
+    }
+
+    #arc-btn.processing {
+      border-color: var(--yellow);
+      box-shadow: 0 0 38px var(--yellow), inset 0 0 14px rgba(242, 255, 0, 0.18);
+    }
+
+    #arc-btn.executed {
+      border-color: var(--green);
+      box-shadow: 0 0 38px var(--green), inset 0 0 14px rgba(0, 255, 136, 0.18);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 0, 85, 0.12);
+      border: 1px solid var(--red);
+      color: var(--red);
+      padding: 10px 26px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      letter-spacing: 1.5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      z-index: 200;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+
+<body>
+
+  <canvas id="canvas-bg"></canvas>
+
+  <div class="corner corner-tl"></div>
+  <div class="corner corner-tr"></div>
+  <div class="corner corner-bl"></div>
+  <div class="corner corner-br"></div>
+  <div class="side-ticks left">
+    <div class="tick"></div>
+    <div class="tick"></div>
+    <div class="tick"></div>
+    <div class="tick"></div>
+    <div class="tick"></div>
+  </div>
+  <div class="side-ticks right">
+    <div class="tick"></div>
+    <div class="tick"></div>
+    <div class="tick"></div>
+    <div class="tick"></div>
+    <div class="tick"></div>
+  </div>
+
+  <div class="hud">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-badge">
+        <div class="pulse-dot" id="status-dot"></div>
+        <span id="header-title">JARVIS&nbsp;&nbsp;HEALTHCARE&nbsp;&nbsp;AI</span>
+      </div>
+      <div class="scanline"></div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="controls">
+      <div class="state-label" id="state-label">TAP MIC OR TYPE BELOW</div>
+
+      <div class="transcript-box">
+        <p id="transcript">AWAITING INPUT...</p>
+      </div>
+
+      <div class="response-box" id="response-box"></div>
+
+      <div class="input-row">
+        <input class="text-input" id="text-input" type="text" placeholder="Type your question..." autocomplete="off">
+        <button class="send-btn" id="send-btn" title="Send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+        <div class="arc-wrap">
+          <button id="arc-btn" class="idle" onclick="handleMicPress()" title="Voice input">
+            <div class="arc-core" id="arc-core"></div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // ═══════════════════════════════════════
+    //  THREE.JS SCENE
+    // ═══════════════════════════════════════
+    const canvas = document.getElementById('canvas-bg');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+    camera.position.z = 7;
+
+    // Stars
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(4000 * 3);
+    for (let i = 0; i < starPos.length; i++) starPos[i] = (Math.random() - 0.5) * 120;
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x00f2ff, size: 0.07, transparent: true, opacity: 0.55 }));
+    scene.add(stars);
+
+    // Robot group — simple head + torso only (no arms/legs)
+    const robot = new THREE.Group();
+    const bodyMat = () => new THREE.MeshStandardMaterial({
+      color: 0x001a2a, roughness: 0.05, metalness: 1,
+      emissive: new THREE.Color(0x00f2ff), emissiveIntensity: 0.7
+    });
+
+    // Torso
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 1.0), bodyMat());
+    torso.position.y = 0;
+    robot.add(torso);
+
+    // Chest glow panel
+    const chestMat = new THREE.MeshBasicMaterial({ color: 0x00f2ff, transparent: true, opacity: 0.35 });
+    const chest = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.45), chestMat);
+    chest.position.set(0, 0.35, 0.51);
+    robot.add(chest);
+
+    // Head
+    const head = new THREE.Group();
+    const headMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.1, 1.0), bodyMat());
+    head.add(headMesh);
+
+    // Eyes — two white squares like the screenshot
+    const eyes = [];
+    [[-0.3, 0.14], [0.3, 0.14]].forEach(([x, y]) => {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.06), mat);
+      eye.position.set(x, y, 0.52);
+      head.add(eye);
+      eyes.push(eye);
+    });
+
+    head.position.y = 1.85;
+    robot.add(head);
+
+    scene.add(robot);
+
+    // Orbital rings
+    const rings = [];
+    const ringColors = [0x00f2ff, 0x0088aa, 0x004466, 0x00ccdd, 0x003355];
+    for (let i = 0; i < 5; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(3 + i * 0.55, 0.022, 16, 100),
+        new THREE.MeshBasicMaterial({ color: ringColors[i], transparent: true, opacity: 0.38 - i * 0.04 })
+      );
+      ring.rotation.x = Math.random() * Math.PI;
+      ring.rotation.y = Math.random() * Math.PI;
+      rings.push(ring);
+      scene.add(ring);
+    }
+
+    // Lights
+    scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+    const keyLight = new THREE.PointLight(0x00f2ff, 25, 18);
+    keyLight.position.set(0, 6, 6);
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0x0044ff, 10, 14);
+    rimLight.position.set(-5, 2, -4);
+    scene.add(rimLight);
+
+    // Mouse tracking
+    const mouse = { x: 0, y: 0 };
+    window.addEventListener('mousemove', e => {
+      mouse.x = (e.clientX / innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / innerHeight) * 2 + 1;
+    });
+    window.addEventListener('touchmove', e => {
+      mouse.x = (e.touches[0].clientX / innerWidth) * 2 - 1;
+      mouse.y = -(e.touches[0].clientY / innerHeight) * 2 + 1;
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    let currentState = 'IDLE';
+    let spinSpeed = 0.004;
+
+    function setRobotState(state) {
+      currentState = state;
+      const colors = { IDLE: 0x00f2ff, LISTENING: 0xff0055, PROCESSING: 0xf2ff00, EXECUTED: 0x00ff88 };
+      const c = colors[state] || 0x00f2ff;
+      eyes.forEach(e => e.material.color.setHex(state === 'IDLE' ? 0xffffff : c));
+      chest.material.color.setHex(c);
+      rings.forEach(r => r.material.color.setHex(c));
+      headMesh.material.emissive.setHex(c);
+      torso.material.emissive.setHex(c);
+      spinSpeed = state === 'PROCESSING' ? 0.11 : 0.004;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = Date.now() * 0.001;
+      head.rotation.x += (-mouse.y * 0.55 - head.rotation.x) * 0.07;
+      head.rotation.y += (mouse.x * 0.55 - head.rotation.y) * 0.07;
+      robot.position.y = Math.sin(t * 0.9) * 0.28;
+      robot.rotation.y += spinSpeed;
+      stars.rotation.y += 0.0003;
+      stars.position.z += 0.035;
+      if (stars.position.z > 20) stars.position.z = 0;
+      rings.forEach((r, i) => {
+        r.rotation.z += 0.007 * (i + 1);
+        r.rotation.x += 0.003;
+        r.scale.setScalar(1 + Math.sin(t * 1.8 + i) * 0.06);
+      });
+      keyLight.intensity = 22 + Math.sin(t * 2) * 4;
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // ═══════════════════════════════════════
+    //  UI STATE MACHINE
+    // ═══════════════════════════════════════
+    const LABELS = {
+      IDLE: 'TAP MIC OR TYPE BELOW',
+      LISTENING: 'LISTENING... TAP TO STOP',
+      PROCESSING: 'PROCESSING...',
+      EXECUTED: 'RESPONSE READY'
+    };
+
+    function updateUI(state, transcriptText, responseText) {
+      setRobotState(state);
+      const btn = document.getElementById('arc-btn');
+      btn.className = state.toLowerCase();
+      document.getElementById('state-label').textContent = LABELS[state] || state;
+      document.getElementById('transcript').textContent = transcriptText || 'AWAITING INPUT...';
+
+      const respBox = document.getElementById('response-box');
+      if (responseText) {
+        respBox.classList.add('visible');
+        respBox.textContent = '';
+        let i = 0;
+        const iv = setInterval(() => {
+          respBox.textContent += responseText[i++];
+          respBox.scrollTop = respBox.scrollHeight;
+          if (i >= responseText.length) clearInterval(iv);
+        }, 16);
+      } else if (state === 'IDLE' || state === 'LISTENING') {
+        respBox.classList.remove('visible');
+        respBox.textContent = '';
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3500);
+    }
+
+    // ═══════════════════════════════════════
+    //  VOICE RECORDING
+    // ═══════════════════════════════════════
+    let mediaRecorder = null, audioChunks = [], isRecording = false;
+
+    async function handleMicPress() {
+      if (isRecording) { mediaRecorder.stop(); return; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          isRecording = false;
+          stream.getTracks().forEach(t => t.stop());
+          updateUI('PROCESSING', 'TRANSCRIBING AUDIO...', null);
+          const blob = new Blob(audioChunks, { type: 'audio/webm' });
+          const fd = new FormData();
+          fd.append('audio', blob, 'audio.webm');
+          try {
+            const r1 = await fetch('/transcribe', { method: 'POST', body: fd });
+            const d1 = await r1.json();
+            if (d1.error) throw new Error(d1.error);
+            const userText = d1.text;
+            if (!userText) { updateUI('IDLE', 'COULD NOT HEAR — TRY AGAIN', null); return; }
+            updateUI('PROCESSING', `YOU: ${userText}`, null);
+            const r2 = await fetch('/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: userText }) });
+            const d2 = await r2.json();
+            const cleaned = cleanText(d2.response);
+            updateUI('EXECUTED', `YOU: ${userText}`, cleaned);
+            speakText(cleaned, () => {
+              setTimeout(() => updateUI('IDLE', 'AWAITING INPUT...', null), 1500);
+            });
+          } catch (err) {
+            showToast('ERROR: ' + err.message);
+            updateUI('IDLE', 'ERROR — TRY AGAIN', null);
+          }
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        updateUI('LISTENING', 'RECORDING... TAP TO STOP', null);
+      } catch (err) {
+        if (err.name === 'NotAllowedError') showToast('MIC ACCESS DENIED — Allow in browser settings');
+        else showToast('MIC ERROR: ' + err.message);
+      }
+    }
+
+    // ═══════════════════════════════════════
+    //  TEXT INPUT
+    // ═══════════════════════════════════════
+    async function sendText() {
+      const inp = document.getElementById('text-input');
+      const userText = inp.value.trim();
+      if (!userText) return;
+      inp.value = '';
+      updateUI('PROCESSING', `YOU: ${userText}`, null);
+      try {
+        const r = await fetch('/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: userText }) });
+        const d = await r.json();
+        const cleaned = cleanText(d.response);
+        updateUI('EXECUTED', `YOU: ${userText}`, cleaned);
+        speakText(cleaned, () => {
+          setTimeout(() => updateUI('IDLE', 'AWAITING INPUT...', null), 1500);
+        });
+      } catch (err) {
+        showToast('ERROR: ' + err.message);
+        updateUI('IDLE', 'ERROR — TRY AGAIN', null);
+      }
+    }
+
+    document.getElementById('send-btn').addEventListener('click', sendText);
+    document.getElementById('text-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') sendText();
+    });
+
+    // ═══════════════════════════════════════
+    //  TEXT CLEANER
+    // ═══════════════════════════════════════
+    function cleanText(text) {
+      return text
+        .replace(/\*\*(.+?)\*\*/g, '$1')  // **bold** -> bold
+        .replace(/\*(.+?)\*/g, '$1')      // *italic* -> italic
+        .replace(/`(.+?)`/g, '$1')        // `code` -> code
+        .replace(/#+\s*/g, '')            // ## headings
+        .replace(/^[\*\-\+]\s+/gm, '')   // bullet points at line start
+        .replace(/^\s*[\*\-]\s*/gm, '')  // stray * or - anywhere on a line
+        .replace(/[*_~`>#]/g, '')         // any remaining markdown chars
+        .replace(/\n{2,}/g, ' ')          // collapse blank lines
+        .replace(/\s{2,}/g, ' ')          // collapse extra spaces
+        .trim();
+    }
+
+    // ═══════════════════════════════════════
+    //  BROWSER TTS
+    // ═══════════════════════════════════════
+    function speakText(text, onDone) {
+      if (!window.speechSynthesis) { if (onDone) onDone(); return; }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.95;
+      utterance.pitch = 1.05;
+      utterance.volume = 1.0;
+      // Prefer a female voice if available
+      const voices = window.speechSynthesis.getVoices();
+      const female = voices.find(v =>
+        /female|zira|samantha|victoria|karen|moira|fiona|tessa/i.test(v.name)
+      ) || voices.find(v => v.lang.startsWith('en'));
+      if (female) utterance.voice = female;
+      utterance.onend = () => { if (onDone) onDone(); };
+      utterance.onerror = () => { if (onDone) onDone(); };
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // Voices load asynchronously on some browsers
+    window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); };
+
+    // ═══════════════════════════════════════
+    //  SERVER HEALTH CHECK + GREETING
+    // ═══════════════════════════════════════
+    async function checkServerHealth() {
+      const dot = document.getElementById('status-dot');
+      const title = document.getElementById('header-title');
+      try {
+        const r = await fetch('/ping', { method: 'GET' });
+        const d = await r.json();
+        if (d.status === 'online') {
+          dot.style.background = 'var(--green)';
+          dot.style.boxShadow = '0 0 8px var(--green)';
+          // Greet on first load
+          setTimeout(() => {
+            speakText('Hello! I am JARVIS, your offline healthcare assistant. How can I help you today?');
+          }, 800);
+        }
+      } catch (e) {
+        dot.style.background = 'var(--red)';
+        dot.style.boxShadow = '0 0 8px var(--red)';
+        dot.style.animation = 'none';
+        title.classList.add('status-offline');
+        showToast('SERVER OFFLINE — Start app.py first');
+      }
+    }
+
+    checkServerHealth();
+  </script>
+</body>
+
+</html>
